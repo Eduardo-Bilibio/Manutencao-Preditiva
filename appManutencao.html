@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WEG Motor Predictive Maintenance</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #0a0a0a;
+            color: #fff;
+            overflow-x: hidden;
+        }
+        .header {
+            background: rgba(0,0,0,0.95);
+            padding: 30px 30px;
+            border-bottom: 4px solid #00b4d8;
+            position: fixed; width: 100%; top: 0; z-index: 100;
+            backdrop-filter: blur(15px);
+        }
+        .header h1 { 
+            color: #90e0ef; 
+            font-size: clamp(24px, 5vw, 36px);
+            display: flex; 
+            align-items: center; 
+            gap: 15px;
+            justify-content: center;
+        }
+        .header i { font-size: clamp(32px, 6vw, 48px); }
+        .main { 
+            margin-top: clamp(110px, 15vh, 140px); 
+            padding: clamp(20px, 4vw, 40px); 
+            max-width: 1400px; 
+            margin-left: auto; 
+            margin-right: auto; 
+        }
+        
+        .motor-info {
+            background: rgba(0,0,0,0.5); border: 1px solid #00b4d8; 
+            border-radius: 15px; padding: clamp(20px, 4vw, 30px); 
+            margin-bottom: 30px;
+        }
+        .motor-info h3 { 
+            color: #90e0ef; 
+            margin-bottom: 20px; 
+            font-size: clamp(18px, 3vw, 24px);
+            display: flex; align-items: center; gap: 10px;
+        }
+        .info-row { 
+            display: flex; 
+            justify-content: space-between; 
+            margin-bottom: 12px; 
+            font-size: clamp(14px, 2.5vw, 16px);
+        }
+        
+        .status-grid {
+            display: grid; 
+            grid-template-columns: repeat(auto-fit, minmax(clamp(260px, 22vw, 300px), 1fr)); 
+            gap: clamp(15px, 3vw, 25px); 
+            margin-bottom: 30px;
+        }
+        .status-card {
+            background: rgba(255,255,255,0.05); 
+            border: 2px solid rgba(144,224,239,0.3); 
+            border-radius: 20px; 
+            padding: clamp(20px, 4vw, 30px); 
+            backdrop-filter: blur(10px); 
+            transition: all 0.3s;
+            position: relative; overflow: hidden;
+        }
+        .status-card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; 
+            height: 4px; background: linear-gradient(90deg, #00b4d8, #90e0ef);
+        }
+        .status-card:hover { 
+            transform: translateY(-8px); 
+            border-color: #90e0ef; 
+            box-shadow: 0 15px 30px rgba(0,180,216,0.3);
+        }
+        .status-title { 
+            font-size: clamp(14px, 2vw, 16px); 
+            color: #90e0ef; 
+            margin-bottom: 15px; 
+            display: flex; align-items: center; gap: 10px;
+        }
+        .status-value { 
+            font-size: clamp(28px, 8vw, 40px); 
+            font-weight: bold; 
+            color: #fff; 
+            margin-bottom: 5px; 
+        }
+        .status-unit { font-size: clamp(12px, 2vw, 14px); color: #ccc; }
+        .status-bar {
+            height: 8px; background: rgba(255,255,255,0.1); 
+            border-radius: 4px; margin-top: 15px; overflow: hidden;
+        }
+        .status-progress {
+            height: 100%; background: linear-gradient(90deg, #00b4d8, #90e0ef); 
+            border-radius: 4px; transition: width 0.5s;
+        }
+        .warning { color: #feca57 !important; }
+        .alert { color: #ff6b6b !important; }
+        
+        .charts-grid {
+            display: grid; 
+            grid-template-columns: repeat(auto-fit, minmax(clamp(350px, 45vw, 500px), 1fr)); 
+            gap: clamp(20px, 4vw, 30px); 
+            margin-bottom: 30px;
+        }
+        .chart-card {
+            background: rgba(255,255,255,0.05); 
+            border: 2px solid rgba(144,224,239,0.3); 
+            border-radius: 20px; 
+            padding: clamp(20px, 4vw, 30px); 
+            backdrop-filter: blur(10px);
+        }
+        .chart-title { 
+            font-size: clamp(16px, 2.5vw, 20px); 
+            color: #90e0ef; 
+            margin-bottom: 20px; 
+            text-align: center;
+        }
+        
+        .alert-box {
+            background: linear-gradient(135deg, #ff6b6b, #ff8e8e); 
+            border: 2px solid #ff6b6b; 
+            border-radius: 15px; 
+            padding: clamp(20px, 4vw, 30px); 
+            text-align: center; 
+            margin-top: 30px;
+        }
+        .alert-box i { font-size: clamp(28px, 6vw, 40px); margin-bottom: 15px; }
+        .alert-box h3 { margin-bottom: 10px; font-size: clamp(18px, 3vw, 24px); }
+        .pulse { animation: pulse 2s infinite; }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(144,224,239,0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(144,224,239,0); }
+            100% { box-shadow: 0 0 0 0 rgba(144,224,239,0); }
+        }
+        
+        /* RESPONSIVO PERFEITO */
+        @media (max-width: 1024px) and (min-width: 769px) { /* TABLET */
+            .header { padding: 25px 25px; }
+            .header h1 { font-size: 32px; }
+            .header i { font-size: 42px; }
+            .status-grid { 
+                grid-template-columns: repeat(2, 1fr); 
+                gap: 20px;
+            }
+            .charts-grid { 
+                grid-template-columns: 1fr; 
+            }
+            .main { padding: 25px; }
+        }
+        
+        @media (max-width: 768px) { /* MOBILE */
+            .header { padding: 20px 20px; }
+            .header h1 { 
+                font-size: 26px; 
+                flex-direction: column; 
+                gap: 5px;
+                text-align: center;
+            }
+            .header i { font-size: 36px; }
+            .main { padding: 20px 15px; margin-top: 110px; }
+            .status-grid { 
+                grid-template-columns: 1fr; 
+                gap: 15px;
+            }
+            .charts-grid { 
+                grid-template-columns: 1fr; 
+                gap: 20px;
+            }
+            .motor-info { padding: 20px; }
+            .status-card { padding: 20px; }
+        }
+        
+        @media (max-width: 480px) { /* PEQUENO */
+            .main { padding: 15px 10px; }
+            .status-value { font-size: 28px; }
+        }
+        
+        canvas { 
+            max-height: clamp(200px, 35vh, 300px); 
+            width: 100% !important; 
+            height: auto !important;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1><i class="fas fa-cogs"></i> WEG Predictive Maintenance Monitor</h1>
+    </header>
+    
+    <main class="main">
+        <div class="motor-info">
+            <h3><i class="fas fa-industry"></i> Motor WEG - Linha #1</h3>
+            <div class="info-row">
+                <span class="info-label">Modelo:</span> <span class="info-value">W22</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Potência:</span> <span class="info-value">2000 W</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Status:</span> 
+                <span class="info-value pulse" style="color: #00b4d8;">FUNCIONANDO</span>
+            </div>
+        </div>
+
+        <div class="status-grid">
+            <div class="status-card">
+                <div class="status-title"><i class="fas fa-wave-square"></i> Vibração</div>
+                <div class="status-value" id="vib">2.45</div>
+                <div class="status-unit">mm/s RMS</div>
+                <div class="status-bar"><div class="status-progress" id="vibBar" style="width:49%"></div></div>
+            </div>
+            <div class="status-card">
+                <div class="status-title"><i class="fas fa-thermometer-half"></i> Temperatura</div>
+                <div class="status-value" id="temp">78.2</div>
+                <div class="status-unit">°C</div>
+                <div class="status-bar"><div class="status-progress" id="tempBar" style="width:65%"></div></div>
+            </div>
+            <div class="status-card">
+                <div class="status-title"><i class="fas fa-tint"></i> Umidade</div>
+                <div class="status-value" id="hum">42.8</div>
+                <div class="status-unit">%</div>
+                <div class="status-bar"><div class="status-progress" id="humBar" style="width:43%"></div></div>
+            </div>
+            <div class="status-card">
+                <div class="status-title"><i class="fas fa-bolt"></i> Consumo</div>
+                <div class="status-value" id="cons">16.8</div>
+                <div class="status-unit">kW</div>
+                <div class="status-bar"><div class="status-progress" id="consBar" style="width:84%"></div></div>
+            </div>
+            <div class="status-card">
+                <div class="status-title"><i class="fas fa-clock"></i> Horas Produção</div>
+                <div class="status-value" id="hrs">4,256</div>
+                <div class="status-unit">horas</div>
+                <div class="status-bar"><div class="status-progress" id="hrsBar" style="width:71%"></div></div>
+            </div>
+        </div>
+
+        <div class="charts-grid">
+            <div class="chart-card">
+                <div class="chart-title"><i class="fas fa-chart-line"></i> Vibração 24h</div>
+                <canvas id="chart1"></canvas>
+            </div>
+            <div class="chart-card">
+                <div class="chart-title"><i class="fas fa-chart-area"></i> Temp x Consumo</div>
+                <canvas id="chart2"></canvas>
+            </div>
+        </div>
+
+        <div class="alert-box">
+            <i class="fas fa-exclamation-triangle"></i>
+            <h3>🚨 ALERTA PREVENTIVO</h3>
+            <p>Manutenção em <strong>72h</strong> - Alinhamento necessário</p>
+            <p>Probabilidade falha: <strong>87%</strong></p>
+        </div>
+    </main>
+
+    <script>
+        let data = {vib:2.45, temp:78.2, hum:42.8, cons:16.8, hrs:4256};
+        const limits = {vib:{max:5,wrn:3.5}, temp:{max:85,wrn:75}, hum:{max:70}, cons:{max:20}};
+        
+        // Charts
+        new Chart(document.getElementById('chart1'), {
+            type:'line', data:{
+                labels:Array(24).fill().map((_,i)=>`${i}h`),
+                datasets:[{label:'Vibração', data:Array(24).fill().map(()=>1.5+Math.random()*1.5),
+                borderColor:'#90e0ef', backgroundColor:'rgba(144,224,239,0.2)', tension:0.4, fill:true}]
+            }, options:{
+                responsive:true, maintainAspectRatio:false,
+                scales:{y:{beginAtZero:true}}, 
+                plugins:{legend:{labels:{color:'#fff'}}},
+                elements:{point:{radius:0}}
+            }
+        });
+        
+        new Chart(document.getElementById('chart2'), {
+            type:'line', data:{
+                labels:Array(24).fill().map((_,i)=>`${i}h`),
+                datasets:[
+                    {label:'Temp (°C)', data:Array(24).fill().map(()=>65+Math.random()*15), borderColor:'#00b4d8', 
+                     backgroundColor:'rgba(0,180,216,0.2)', yAxisID:'y', tension:0.4, fill:true},
+                    {label:'Consumo (kW)', data:Array(24).fill().map(()=>14+Math.random()*4), borderColor:'#0077b6', 
+                     backgroundColor:'rgba(0,119,182,0.2)', yAxisID:'y1', tension:0.4, fill:true}
+                ]
+            }, options:{
+                responsive:true, maintainAspectRatio:false,
+                scales:{
+                    y:{position:'left', grid:{color:'rgba(255,255,255,0.1)'}},
+                    y1:{position:'right', grid:{drawOnChartArea:false}}
+                }, 
+                plugins:{legend:{labels:{color:'#fff'}}}
+            }
+        });
+        
+        function update() {
+            data.vib = Math.max(1.2, data.vib + (Math.random()-0.5)*0.3);
+            data.temp = Math.min(85, data.temp + (Math.random()-0.4)*0.8);
+            data.hum = 35 + Math.random()*20;
+            data.cons = 14 + Math.random()*5;
+            if(Math.random()>0.95) data.hrs++;
+            
+            document.getElementById('vib').textContent = data.vib.toFixed(2);
+            document.getElementById('temp').textContent = data.temp.toFixed(1);
+            document.getElementById('hum').textContent = data.hum.toFixed(1);
+            document.getElementById('cons').textContent = data.cons.toFixed(1);
+            document.getElementById('hrs').textContent = Math.floor(data.hrs).toLocaleString();
+            
+            // Bars
+            document.getElementById('vibBar').style.width = Math.min((data.vib/5)*100,100)+'%';
+            document.getElementById('tempBar').style.width = Math.min((data.temp/85)*100,100)+'%';
+            document.getElementById('humBar').style.width = Math.min((data.hum/70)*100,100)+'%';
+            document.getElementById('consBar').style.width = Math.min((data.cons/20)*100,100)+'%';
+            document.getElementById('hrsBar').style.width = Math.min((data.hrs/6000)*100,100)+'%';
+            
+            // Warnings
+            ['vib','temp'].forEach(k=>{
+                const el = document.getElementById(k);
+                el.classList.toggle('warning', data[k] > limits[k].wrn);
+            });
+        }
+        setInterval(update, 2500); update();
+    </script>
+</body>
+</html>
